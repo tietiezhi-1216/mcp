@@ -1,106 +1,78 @@
+# AGENTS.md
 
-Default to using Bun instead of Node.js.
+## 项目概览
 
-- Use `bun <file>` instead of `node <file>` or `ts-node <file>`
-- Use `bun test` instead of `jest` or `vitest`
-- Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
-- Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
-- Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
-- Use `bunx <package> <command>` instead of `npx <package> <command>`
-- Bun automatically loads .env, so don't use dotenv.
+本仓库是使用 `bun init` 初始化的 Bun 优先 TypeScript 项目。
 
-## APIs
+- 运行时：Bun（`type: "module"`）
+- 入口模块：`index.ts`
+- 语言：TypeScript（`tsconfig.json` 启用 `strict`）
+- 包管理器：Bun
 
-- `Bun.serve()` supports WebSockets, HTTPS, and routes. Don't use `express`.
-- `bun:sqlite` for SQLite. Don't use `better-sqlite3`.
-- `Bun.redis` for Redis. Don't use `ioredis`.
-- `Bun.sql` for Postgres. Don't use `pg` or `postgres.js`.
-- `WebSocket` is built-in. Don't use `ws`.
-- Prefer `Bun.file` over `node:fs`'s readFile/writeFile
-- Bun.$`ls` instead of execa.
+本仓库对代理的核心要求是：所有开发流程优先使用 Bun 原生 API 与 Bun CLI。
 
-## Testing
+## 初始化与安装命令
 
-Use `bun test` to run tests.
+- 安装依赖：`bun install`
+- 运行入口文件：`bun run index.ts`（或 `bun index.ts`）
+- 类型检查（不产物）：`bunx tsc --noEmit`
 
-```ts#index.test.ts
-import { test, expect } from "bun:test";
+如果依赖状态不同步，请重新执行 `bun install` 以更新 `bun.lock`。
 
-test("hello world", () => {
-  expect(1).toBe(1);
-});
-```
+## 开发工作流
 
-## Frontend
+- 实现时保持 Bun 原生优先，除非明确要求，否则不要引入 Node 专属工具链。
+- 如 `package.json` 新增 scripts，使用 `bun run <script>` 执行。
+- 开发服务或应用时可使用 `bun --hot <file>` 启用热更新。
 
-Use HTML imports with `Bun.serve()`. Don't use `vite`. HTML imports fully support React, CSS, Tailwind.
+当前项目结构精简，尚未定义脚本命令，优先直接使用 Bun 命令。
 
-Server:
+## 测试说明
 
-```ts#index.ts
-import index from "./index.html"
+- 运行全部测试：`bun test`
+- 运行指定测试文件：`bun test <path-to-test-file>`
+- 按测试名称匹配运行：`bun test -t "<name>"`
 
-Bun.serve({
-  routes: {
-    "/": index,
-    "/api/users/:id": {
-      GET: (req) => {
-        return new Response(JSON.stringify({ id: req.params.id }));
-      },
-    },
-  },
-  // optional websocket support
-  websocket: {
-    open: (ws) => {
-      ws.send("Hello, world!");
-    },
-    message: (ws, message) => {
-      ws.send(message);
-    },
-    close: (ws) => {
-      // handle close
-    }
-  },
-  development: {
-    hmr: true,
-    console: true,
-  }
-})
-```
+测试框架应使用 Bun 测试 API（`import { test, expect } from "bun:test"`）。
 
-HTML files can import .tsx, .jsx or .js files directly and Bun's bundler will transpile & bundle automatically. `<link>` tags can point to stylesheets and Bun's CSS bundler will bundle.
+## 代码风格与技术约束
 
-```html#index.html
-<html>
-  <body>
-    <h1>Hello, world!</h1>
-    <script type="module" src="./frontend.tsx"></script>
-  </body>
-</html>
-```
+- 使用 TypeScript 与 ESM 风格导入。
+- 保持 `tsconfig.json` 的严格约束不被削弱。
+- 优先使用 Bun API，避免 Node 生态替代方案：
+- `Bun.serve()` 替代 Express 类服务器
+- `bun:sqlite` 替代 `better-sqlite3`
+- `Bun.redis` 替代 `ioredis`
+- `Bun.sql` 替代 `pg`/`postgres.js`
+- 内置 `WebSocket` 替代 `ws`
+- 可行时优先 `Bun.file`，避免手写 `node:fs` 读写
+- Bun 会自动加载 `.env`，默认不要引入 `dotenv`。
 
-With the following `frontend.tsx`:
+## 构建与部署
 
-```tsx#frontend.tsx
-import React from "react";
-import { createRoot } from "react-dom/client";
+- 使用 `bun build <entry>` 构建 TypeScript/CSS/HTML 入口。
+- 示例：`bun build index.ts`
 
-// import .css files directly and it works
-import './index.css';
+后续如新增部署流程，除维护者明确要求外，生产命令也应保持 Bun 化。
 
-const root = createRoot(document.body);
+## 提交流程（PR）建议
 
-export default function Frontend() {
-  return <h1>Hello, world!</h1>;
-}
+提交改动前，代理应至少执行：
 
-root.render(<Frontend />);
-```
+1. `bun install` (if dependencies changed)
+2. `bunx tsc --noEmit`
+3. `bun test`
 
-Then, run index.ts
+若当前尚无测试用例，至少保证类型检查通过，并为行为变更补充或更新测试。
 
-```sh
-bun --hot ./index.ts
-```
+## 安全注意事项
 
-For more information, read the Bun API docs in `node_modules/bun-types/docs/**.mdx`.
+- 不要提交密钥、令牌等敏感信息，使用环境变量管理。
+- API/服务端代码需校验外部输入。
+- 依赖保持最小化，能用 Bun 内置能力就不要新增第三方库。
+
+## 常见问题排查
+
+- 如果依赖变更后 `bunx tsc` 失败，请先重跑 `bun install`。
+- 如果出现模块解析错误，请检查导入是否符合 ESM 与 bundler 解析规则。
+- 如运行异常，先用 `bun index.ts` 直接执行，排除脚本包装层问题。

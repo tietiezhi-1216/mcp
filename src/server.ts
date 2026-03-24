@@ -1,27 +1,47 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SERVER_INFO } from "@/config";
-import { echoTool } from "@/tools/echo";
-import { pingTool } from "@/tools/ping";
+import { getProgressTool } from "@/tools/getProgress";
+import { readNovelLineTool } from "@/tools/readNovelLine";
+import { saveChapterTool } from "@/tools/saveChapter";
+import { validateChapterDraftTool } from "@/tools/validateChapterDraft";
 
 export const createServer = (): McpServer => {
   const server = new McpServer(SERVER_INFO);
 
   server.registerTool(
-    pingTool.name,
+    readNovelLineTool.name,
     {
-      description: pingTool.description,
-      inputSchema: pingTool.inputSchema,
+      description: readNovelLineTool.description,
+      inputSchema: readNovelLineTool.inputSchema,
     },
-    pingTool.handler
+    readNovelLineTool.handler
   );
 
   server.registerTool(
-    echoTool.name,
+    getProgressTool.name,
     {
-      description: echoTool.description,
-      inputSchema: echoTool.inputSchema,
+      description: getProgressTool.description,
+      inputSchema: getProgressTool.inputSchema,
     },
-    echoTool.handler
+    getProgressTool.handler
+  );
+
+  server.registerTool(
+    validateChapterDraftTool.name,
+    {
+      description: validateChapterDraftTool.description,
+      inputSchema: validateChapterDraftTool.inputSchema,
+    },
+    validateChapterDraftTool.handler
+  );
+
+  server.registerTool(
+    saveChapterTool.name,
+    {
+      description: saveChapterTool.description,
+      inputSchema: saveChapterTool.inputSchema,
+    },
+    saveChapterTool.handler
   );
 
   return server;
