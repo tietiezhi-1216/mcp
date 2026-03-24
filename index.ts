@@ -1,1 +1,3 @@
-console.log("Hello via Bun!");
+import { startMcpServer } from "./src/main";
+
+await startMcpServer();

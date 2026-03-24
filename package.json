@@ -1,5 +1,5 @@
 {
-  "name": "mcp",
+  "name": "tietiezhi-mcp",
   "module": "index.ts",
   "type": "module",
   "private": true,
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "preinstall": "bun -e \"const ua=process.env.npm_config_user_agent||''; if(!ua.includes('bun')){console.error('This project must be installed with Bun. Please run: bun install'); process.exit(1)}\"",
+    "dev": "bun --hot index.ts",
     "start": "bun run index.ts"
   },
   "devDependencies": {
@@ -16,5 +17,9 @@
   },
   "peerDependencies": {
     "typescript": "^5"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "zod": "^4.3.6"
   }
 }
