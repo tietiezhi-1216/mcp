@@ -56,6 +56,7 @@ NOVELS_DIR=/your/path bun run start
 - `max_lines`：本次最多返回行数（可选，默认 `1`，最大 `20`）
 - `target_chars`：本次目标读取字符数（可选，达到即停止，最大 `5000`）
 - 返回包含 `batch_text` 与 `batch_chars`，方便智能体直接累计
+- 若文本无换行，工具会优先按标点等语义边界切片，必要时再按字符硬切
 
 `get_progress`：
 - `novel_name`：小说名称

@@ -3,6 +3,8 @@ import * as z from "zod/v4";
 const DEFAULT_MAX_LINES = 1;
 const MAX_LINES_LIMIT = 20;
 const MAX_TARGET_CHARS = 5000;
+const DEFAULT_CHUNK_WHEN_NO_LIMIT = 1200;
+const SOFT_LOOKBACK = 120;
 
 const getNovelsDir = (): string => {
   return process.env.NOVELS_DIR ?? `${process.cwd()}/novels`;
@@ -38,6 +40,51 @@ type ReadNovelPayload = {
   batch_text: string;
   eof: boolean;
   lines: OutputLine[];
+};
+
+const pickSplitOffset = (source: string, desiredOffset: number): number => {
+  const effectiveDesired = Math.min(source.length, Math.max(1, desiredOffset));
+
+  const searchStart = Math.max(1, effectiveDesired - SOFT_LOOKBACK);
+  const window = source.slice(searchStart, effectiveDesired + 1);
+
+  const findLastIndexBySet = (set: string[]): number => {
+    let best = -1;
+    for (const ch of set) {
+      const idx = window.lastIndexOf(ch);
+      if (idx > best) {
+        best = idx;
+      }
+    }
+    return best;
+  };
+
+  // 1) 优先在换行处切，最接近“行”语义。
+  const newlineIdx = findLastIndexBySet(["\n"]);
+  if (newlineIdx >= 0) {
+    return searchStart + newlineIdx + 1;
+  }
+
+  // 2) 句号/问号/感叹号等强语义边界。
+  const strongPunctuationIdx = findLastIndexBySet(["。", "！", "？", "!", "?", "…"]);
+  if (strongPunctuationIdx >= 0) {
+    return searchStart + strongPunctuationIdx + 1;
+  }
+
+  // 3) 逗号/分号等弱边界。
+  const weakPunctuationIdx = findLastIndexBySet(["，", "、", ",", "；", ";", "：", ":", "）", ")", "”", "\""]);
+  if (weakPunctuationIdx >= 0) {
+    return searchStart + weakPunctuationIdx + 1;
+  }
+
+  // 4) 空白边界。
+  const whitespaceIdx = findLastIndexBySet([" ", "\t"]);
+  if (whitespaceIdx >= 0) {
+    return searchStart + whitespaceIdx + 1;
+  }
+
+  // 5) 实在找不到合适边界，硬切。
+  return effectiveDesired;
 };
 
 export const readNovelLineTool = {
@@ -110,15 +157,30 @@ export const readNovelLineTool = {
         currentCursor - startCursor < targetChars
       ) {
         const lineStartCursor = currentCursor;
-        const nextNewLineIdx = fullText.indexOf("\n", currentCursor);
-        const sliceEnd = nextNewLineIdx === -1 ? fullText.length : nextNewLineIdx;
-        const rawLine = fullText.slice(lineStartCursor, sliceEnd);
-        const lineText = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+        const consumed = currentCursor - startCursor;
+        const remainingBudget =
+          targetChars === Number.MAX_SAFE_INTEGER
+            ? DEFAULT_CHUNK_WHEN_NO_LIMIT
+            : Math.max(1, targetChars - consumed);
+        const desiredEnd = Math.min(fullText.length, currentCursor + remainingBudget);
+        const localSource = fullText.slice(currentCursor, desiredEnd);
 
-        currentCursor = nextNewLineIdx === -1 ? fullText.length : nextNewLineIdx + 1;
+        let splitOffset = pickSplitOffset(localSource, localSource.length);
+        if (splitOffset <= 0) {
+          splitOffset = Math.min(localSource.length, remainingBudget);
+        }
+        currentCursor = currentCursor + splitOffset;
+
+        let rawChunk = fullText.slice(lineStartCursor, currentCursor);
+        if (rawChunk.endsWith("\n")) {
+          rawChunk = rawChunk.slice(0, -1);
+        }
+        if (rawChunk.endsWith("\r")) {
+          rawChunk = rawChunk.slice(0, -1);
+        }
 
         lines.push({
-          text: lineText,
+          text: rawChunk,
           consumed_chars: currentCursor - startCursor,
           line_start_cursor: lineStartCursor,
           line_end_cursor: currentCursor,
